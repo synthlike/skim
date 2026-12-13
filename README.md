@@ -4,15 +4,10 @@ Map EVM function entrypoints to the persistent storage slots they may read or wr
 
 Version 0.2.0 recognizes Solidity mapping roots and nested mappings. Use [`--slots`](#storage-slots) to group readers and writers by slot, or `--slots --json` to include unresolved accesses and coverage gaps in a structured report.
 
-## Build and try it
-
-Cargo fetches [scent v0.4.0](https://github.com/synthlike/scent/tree/v0.4.0) from GitHub. The Counter bytecode fixture comes from the same release.
-
-From the skim repository, run the bundled Counter example with the signatures exported by sift.
+From the repository root, run the bundled Counter example with the signatures exported by sift.
 
 ```sh
-cargo build --locked
-./target/debug/skim --creation tests/data/counter.bin --selectors tests/data/counter.json
+skim --creation tests/data/counter.bin --selectors tests/data/counter.json
 ```
 
 ```text
@@ -22,9 +17,24 @@ SELECTOR    SIGNATURE           ENTRY   READS  WRITES  GAPS
 0xd09de08a  increment()         0x007d  0x00   0x00    -
 ```
 
+The Counter bytecode fixture comes from [scent v0.4.0](https://github.com/synthlike/scent/tree/v0.4.0).
+
+## Install
+
+With [Rust and Cargo](https://rustup.rs/) installed, build from the repository root. Cargo fetches scent v0.4.0 from GitHub.
+
+```sh
+git clone https://github.com/synthlike/skim.git
+cd skim
+cargo install --locked --path .
+skim --version
+```
+
+For a local build, run `cargo build --locked` and use `./target/debug/skim` in place of `skim`.
+
 ## Usage
 
-Install locally with `cargo install --locked --path .`. Input is hex runtime bytecode with an optional `0x` prefix. Omit the file or use `-` for stdin.
+Input is hex runtime bytecode with an optional `0x` prefix. Omit the file or use `-` for stdin.
 
 ```sh
 skim runtime.hex
@@ -70,7 +80,18 @@ A dash means no observation in that column. A question mark means an access was 
 
 Treat results as estimates. Infeasible branches can add accesses. Other dispatch patterns, state established before entry, dynamic jumps, proxy implementations and external calls can hide accesses. A computed mapping key may appear as `?`. An empty result means no recognized entrypoints.
 
-Run `cargo test --locked` from the repository root.
+## Related tools
+
+- [scent](https://github.com/synthlike/scent) provides the disassembler and stack walker behind skim.
+- [sift](https://github.com/synthlike/sift) generates the `--selectors` JSON.
+
+## Development
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test --locked
+```
 
 ## License
 
