@@ -213,6 +213,8 @@ dependencies = [
  "clap",
  "hex",
  "scent",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,4 @@
+[
+  {"selector":"0x42966c68","signature":"burn(uint256)"},
+  {"selector":"0x42966c68","signature":"collate_propagate_storage(bytes16)"}
+]

@@ -2,6 +2,7 @@ use clap::Parser;
 use scent::{
     input::read_hex,
     loader::{Program, SectionKind},
+    selectors::read_signatures,
 };
 use std::path::PathBuf;
 
@@ -13,6 +14,12 @@ struct Cli {
     /// Detect and skip Solidity creation code
     #[arg(long)]
     creation: bool,
+    /// Resolve selectors with a sift JSON export
+    #[arg(long)]
+    selectors: Option<PathBuf>,
+    /// Print machine-readable results
+    #[arg(long)]
+    json: bool,
 }
 
 fn list(items: impl IntoIterator<Item = String>) -> String {
@@ -26,6 +33,11 @@ fn list(items: impl IntoIterator<Item = String>) -> String {
 
 fn run(cli: Cli) -> Result<(), String> {
     let bytes = read_hex(cli.path.as_deref())?;
+    let names = cli
+        .selectors
+        .map(read_signatures)
+        .transpose()?
+        .unwrap_or_default();
     let program = Program::load(&bytes, false, !cli.creation);
     let code = program
         .sections
@@ -33,11 +45,17 @@ fn run(cli: Cli) -> Result<(), String> {
         .find(|s| matches!(s.kind, SectionKind::Runtime))
         .and_then(|s| s.instructions.as_deref())
         .unwrap_or_default();
-    let entries = skim::analyze(code);
-    if entries.is_empty() {
+    let entries = skim::analyze(code, &names);
+    if cli.json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?
+        );
+    } else if entries.is_empty() {
         println!("No recognized entrypoints.");
     } else {
-        let mut rows = vec![["SELECTOR", "ENTRY", "READS", "WRITES", "GAPS"].map(String::from)];
+        let mut rows =
+            vec![["SELECTOR", "SIGNATURE", "ENTRY", "READS", "WRITES", "GAPS"].map(String::from)];
         for e in entries {
             let mut gaps: Vec<_> = e
                 .unresolved_jumps
@@ -49,17 +67,18 @@ fn run(cli: Cli) -> Result<(), String> {
             }
             rows.push([
                 e.selector,
+                list(e.signatures),
                 format!("0x{:04x}", e.entry),
                 list(e.reads),
                 list(e.writes),
                 list(gaps),
             ]);
         }
-        let widths: [usize; 5] =
+        let widths: [usize; 6] =
             std::array::from_fn(|i| rows.iter().map(|r| r[i].chars().count()).max().unwrap_or(0));
         for row in rows {
             for (i, column) in row.iter().enumerate() {
-                if i == 4 {
+                if i == 5 {
                     println!("{column}");
                 } else {
                     print!("{column:width$}  ", width = widths[i]);

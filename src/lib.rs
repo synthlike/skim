@@ -4,13 +4,13 @@ use scent::{
     parser::Instruction,
     stack::Value,
 };
+use serde::Serialize;
+use std::collections::{BTreeSet, HashMap};
 
-use std::collections::BTreeSet;
-
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct Entry {
     pub selector: String,
-
+    pub signatures: Vec<String>,
     pub entry: usize,
     pub reads: BTreeSet<String>,
     pub writes: BTreeSet<String>,
@@ -29,7 +29,7 @@ fn slot(value: Value) -> String {
 }
 
 /// Explore each validated dispatcher destination with a separate stack.
-pub fn analyze(code: &[Instruction]) -> Vec<Entry> {
+pub fn analyze(code: &[Instruction], names: &HashMap<u32, Vec<String>>) -> Vec<Entry> {
     let graph: Vec<_> = control_flow(code).collect();
     let mut seen = BTreeSet::new();
     let mut entries = Vec::new();
@@ -59,7 +59,7 @@ pub fn analyze(code: &[Instruction]) -> Vec<Entry> {
         };
         entries.push(Entry {
             selector: format!("0x{id:08x}"),
-
+            signatures: names.get(&id).cloned().unwrap_or_default(),
             entry,
             reads,
             writes,
