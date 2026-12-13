@@ -2,6 +2,8 @@
 
 Map EVM function entrypoints to the persistent storage slots they may read or write.
 
+Version 0.2.0 recognizes Solidity mapping roots and nested mappings. Use [`--slots`](#storage-slots) to group readers and writers by slot, or `--slots --json` to include unresolved accesses and coverage gaps in a structured report.
+
 ## Build and try it
 
 Cargo fetches [scent v0.4.0](https://github.com/synthlike/scent/tree/v0.4.0) from GitHub. The Counter bytecode fixture comes from the same release.
