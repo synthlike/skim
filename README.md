@@ -35,6 +35,31 @@ skim --selectors signatures.json runtime.hex
 - `--selectors` accepts a sift JSON array of selector and signature pairs. All distinct matches are shown.
 - `--json` emits an array of entries with integer byte offsets, hexadecimal slot strings, signature candidates, unresolved jump offsets and a truncation flag.
 
+## Storage slots
+
+Use `--slots` to see which functions access each slot. Try the Solidity 0.8.20 Mappings fixture from evm-patterns, bundled under [MIT](tests/data/LICENSE-mappings).
+
+```sh
+skim --creation --slots tests/data/mappings.bin --selectors tests/data/mappings.json
+```
+
+```text
+SLOT          READERS                                                        WRITERS
+map[0x00]     getBalance(address), balances(address)                         setBalance(address,uint256)
+map[0x01]     setOwner(uint256,address), getOwner(uint256), owners(uint256)  setOwner(uint256,address)
+map[0x02][*]  getAllowance(address,address), allowances(address,address)     setAllowance(address,address,uint256)
+```
+
+`map[0x01]` groups keys rooted at slot 1. Each additional `[*]` represents another mapping level. The compiler reads the old word before writing the address in `setOwner`, so that function appears in both columns.
+
+The heuristic tracks writes to scratch memory at offsets 0 and 32 followed by a 64-byte KECCAK256 from offset 0. It follows the hash within the same basic block. Other code can use this pattern too. The result identifies a likely mapping root and nesting depth, without inferring the actual key, type or hash.
+
+Combine `--slots --json` to get an object with three fields.
+
+- `slots` maps each slot label to its readers and writers. Each function includes the selector, entry offset and candidate signatures.
+- `unknown` lists readers and writers with unresolved keys. These accesses may refer to different slots.
+- `gaps` lists functions with unresolved jumps or a traversal limit, even when no storage access was observed.
+
 ## Interpretation
 
 Each row starts at a JUMPDEST found through a PUSH4, EQ, PUSH1–PUSH3, JUMPI sequence. The walker explores both branches and follows return addresses when the abstract stack resolves them. SLOAD contributes a read and SSTORE a write. Duplicate slots are collapsed per operation.

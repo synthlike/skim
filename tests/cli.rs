@@ -164,3 +164,43 @@ fn require_two_intact_words_and_a_matching_hash_range() {
         assert_eq!(rows[0]["reads"], json!(["?"]), "{body}");
     }
 }
+
+#[test]
+fn slot_view_groups_functions_and_keeps_signatures() {
+    let data = report(
+        &[
+            "--json",
+            "--slots",
+            "--creation",
+            "tests/data/mappings.bin",
+            "--selectors",
+            "tests/data/mappings.json",
+        ],
+        "",
+    );
+    let slots = &data["slots"];
+    assert_eq!(slots.as_object().unwrap().len(), 3);
+    assert_eq!(slots["map[0x01]"]["readers"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        slots["map[0x02][*]"]["writers"][0]["signatures"],
+        json!(["setAllowance(address,address,uint256)"])
+    );
+    assert_eq!(data["gaps"], json!([]));
+    let out = run(&["--slots", "--creation", "tests/data/counter.bin"], "");
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.lines().count(), 2);
+    assert!(text.contains("READERS") && text.contains("WRITERS"));
+    assert_eq!(text.matches("0xd09de08a").count(), 2);
+}
+
+#[test]
+fn slot_report_keeps_unknown_keys_separate_and_reports_incomplete_functions() {
+    let args = ["--json", "--slots"];
+    let result = report(&args, "6311111111146009575b5f355400");
+    assert_eq!(result["slots"], json!({}));
+    assert_eq!(result["unknown"]["readers"][0]["selector"], "0x11111111");
+    let result = report(&args, "6311111111146009575b56");
+    assert_eq!(result["gaps"][0]["unresolved_jumps"], json!([10]));
+    assert_eq!(result["gaps"][0]["function"]["entry"], 9);
+}

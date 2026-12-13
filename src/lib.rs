@@ -1,4 +1,5 @@
 mod mapping;
+pub mod slots;
 
 use scent::{
     analysis::{analyze_function_entrypoints, walk::walk},
