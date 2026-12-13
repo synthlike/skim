@@ -1,3 +1,5 @@
+mod mapping;
+
 use scent::{
     analysis::{analyze_function_entrypoints, walk::walk},
     blocks::control_flow,
@@ -47,13 +49,15 @@ pub fn analyze(code: &[Instruction], names: &HashMap<u32, Vec<String>>) -> Vec<E
         }
         let mut reads = BTreeSet::new();
         let mut writes = BTreeSet::new();
+        let mut tracker = mapping::Tracker::default();
         let Some(coverage) = walk(&graph, entry, |inst, stack| {
+            let mapping = tracker.step(inst.opcode, stack);
             let slots = match inst.opcode {
                 0x54 => &mut reads,
                 0x55 => &mut writes,
                 _ => return,
             };
-            slots.insert(slot(stack.peek(0)));
+            slots.insert(mapping.unwrap_or_else(|| slot(stack.peek(0))));
         }) else {
             continue;
         };

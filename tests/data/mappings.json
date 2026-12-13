@@ -1,0 +1,38 @@
+[
+  {
+    "selector": "0xe30443bc",
+    "signature": "setBalance(address,uint256)"
+  },
+  {
+    "selector": "0xf8b2cb4f",
+    "signature": "getBalance(address)"
+  },
+  {
+    "selector": "0x7fd39247",
+    "signature": "setOwner(uint256,address)"
+  },
+  {
+    "selector": "0xc41a360a",
+    "signature": "getOwner(uint256)"
+  },
+  {
+    "selector": "0xda46098c",
+    "signature": "setAllowance(address,address,uint256)"
+  },
+  {
+    "selector": "0x0af4187d",
+    "signature": "getAllowance(address,address)"
+  },
+  {
+    "selector": "0x27e235e3",
+    "signature": "balances(address)"
+  },
+  {
+    "selector": "0x025e7c27",
+    "signature": "owners(uint256)"
+  },
+  {
+    "selector": "0x55b6ed5c",
+    "signature": "allowances(address,address)"
+  }
+]

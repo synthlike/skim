@@ -116,3 +116,51 @@ fn errors_are_not_reports() {
         assert!(String::from_utf8_lossy(&out.stderr).starts_with("skim:"));
     }
 }
+
+#[test]
+fn mapping_accesses_match_the_solidity_fixture() {
+    let rows = report(
+        &[
+            "--json",
+            "--creation",
+            "tests/data/mappings.bin",
+            "--selectors",
+            "tests/data/mappings.json",
+        ],
+        "",
+    );
+    assert_eq!(rows.as_array().unwrap().len(), 9);
+    for row in rows.as_array().unwrap() {
+        let (key, read, write) = match row["signatures"][0].as_str().unwrap() {
+            "balances(address)" | "getBalance(address)" => ("map[0x00]", true, false),
+            "setBalance(address,uint256)" => ("map[0x00]", false, true),
+            "owners(uint256)" | "getOwner(uint256)" => ("map[0x01]", true, false),
+            // Solidity reads before masking in the 160-bit address.
+            "setOwner(uint256,address)" => ("map[0x01]", true, true),
+            "allowances(address,address)" | "getAllowance(address,address)" => {
+                ("map[0x02][*]", true, false)
+            }
+            "setAllowance(address,address,uint256)" => ("map[0x02][*]", false, true),
+            name => panic!("unexpected signature {name}"),
+        };
+        assert_eq!(row["reads"], if read { json!([key]) } else { json!([]) });
+        assert_eq!(row["writes"], if write { json!([key]) } else { json!([]) });
+        assert_eq!(row["unresolved_jumps"], json!([]));
+        assert_eq!(row["truncated"], false);
+    }
+}
+
+#[test]
+fn require_two_intact_words_and_a_matching_hash_range() {
+    for body in [
+        "600160205260405f20",               // missing key
+        "60016020525f5f5260205f20",         // array-style hash
+        "60016020525f5f526040602020",       // different offset
+        "60016020525f5f525f60215360405f20", // byte overwrite
+        "60016020525f5f525b60405f20",       // new block
+        "60016020525f5f5260405f20600101",   // nonzero field offset
+    ] {
+        let rows = report(&["--json"], &format!("6311111111146009575b{body}5400"));
+        assert_eq!(rows[0]["reads"], json!(["?"]), "{body}");
+    }
+}
