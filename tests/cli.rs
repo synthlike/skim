@@ -32,6 +32,36 @@ fn report(args: &[&str], input: &str) -> Value {
 }
 
 #[test]
+fn counter_matches_solidity_source() {
+    let data = report(
+        &[
+            "--json",
+            "--creation",
+            "--selectors",
+            "tests/data/counter.json",
+            "tests/data/counter.bin",
+        ],
+        "",
+    );
+    let rows = data.as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    for (row, (name, read, write)) in rows.iter().zip([
+        ("setNumber(uint256)", false, true),
+        ("number()", true, false),
+        ("increment()", true, true),
+    ]) {
+        assert_eq!(row["signatures"], json!([name]));
+        assert_eq!(row["reads"], if read { json!(["0x00"]) } else { json!([]) });
+        assert_eq!(
+            row["writes"],
+            if write { json!(["0x00"]) } else { json!([]) }
+        );
+        assert_eq!(row["unresolved_jumps"], json!([]));
+        assert_eq!(row["truncated"], false);
+    }
+}
+
+#[test]
 fn shared_block_keeps_slots_separate() {
     // Two entrypoints push different keys before jumping to the same SLOAD.
     let rows = report(
