@@ -15,6 +15,15 @@ struct Cli {
     creation: bool,
 }
 
+fn list(items: impl IntoIterator<Item = String>) -> String {
+    let joined = items.into_iter().collect::<Vec<_>>().join(", ");
+    if joined.is_empty() {
+        "-".into()
+    } else {
+        joined
+    }
+}
+
 fn run(cli: Cli) -> Result<(), String> {
     let bytes = read_hex(cli.path.as_deref())?;
     let program = Program::load(&bytes, false, !cli.creation);
@@ -28,9 +37,34 @@ fn run(cli: Cli) -> Result<(), String> {
     if entries.is_empty() {
         println!("No recognized entrypoints.");
     } else {
-        println!("SELECTOR    ENTRY");
+        let mut rows = vec![["SELECTOR", "ENTRY", "READS", "WRITES", "GAPS"].map(String::from)];
         for e in entries {
-            println!("{}  0x{:04x}", e.selector, e.entry);
+            let mut gaps: Vec<_> = e
+                .unresolved_jumps
+                .iter()
+                .map(|pc| format!("jump@0x{pc:04x}"))
+                .collect();
+            if e.truncated {
+                gaps.push("limit".into());
+            }
+            rows.push([
+                e.selector,
+                format!("0x{:04x}", e.entry),
+                list(e.reads),
+                list(e.writes),
+                list(gaps),
+            ]);
+        }
+        let widths: [usize; 5] =
+            std::array::from_fn(|i| rows.iter().map(|r| r[i].chars().count()).max().unwrap_or(0));
+        for row in rows {
+            for (i, column) in row.iter().enumerate() {
+                if i == 4 {
+                    println!("{column}");
+                } else {
+                    print!("{column:width$}  ", width = widths[i]);
+                }
+            }
         }
     }
     Ok(())

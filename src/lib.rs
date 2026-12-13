@@ -1,4 +1,10 @@
-use scent::{analysis::analyze_function_entrypoints, parser::Instruction};
+use scent::{
+    analysis::{analyze_function_entrypoints, walk::walk},
+    blocks::control_flow,
+    parser::Instruction,
+    stack::Value,
+};
+
 use std::collections::BTreeSet;
 
 #[derive(Debug)]
@@ -6,10 +12,25 @@ pub struct Entry {
     pub selector: String,
 
     pub entry: usize,
+    pub reads: BTreeSet<String>,
+    pub writes: BTreeSet<String>,
+    pub unresolved_jumps: BTreeSet<usize>,
+    pub truncated: bool,
 }
 
-/// Identify distinct selector and destination pairs.
+fn slot(value: Value) -> String {
+    match value {
+        Value::Constant(word) => {
+            let start = word.iter().position(|&b| b != 0).unwrap_or(31);
+            format!("0x{}", hex::encode(&word[start..]))
+        }
+        _ => "?".into(),
+    }
+}
+
+/// Explore each validated dispatcher destination with a separate stack.
 pub fn analyze(code: &[Instruction]) -> Vec<Entry> {
+    let graph: Vec<_> = control_flow(code).collect();
     let mut seen = BTreeSet::new();
     let mut entries = Vec::new();
     for candidate in analyze_function_entrypoints(code) {
@@ -24,10 +45,26 @@ pub fn analyze(code: &[Instruction]) -> Vec<Entry> {
         if code[i].opcode != 0x5b {
             continue;
         }
+        let mut reads = BTreeSet::new();
+        let mut writes = BTreeSet::new();
+        let Some(coverage) = walk(&graph, entry, |inst, stack| {
+            let slots = match inst.opcode {
+                0x54 => &mut reads,
+                0x55 => &mut writes,
+                _ => return,
+            };
+            slots.insert(slot(stack.peek(0)));
+        }) else {
+            continue;
+        };
         entries.push(Entry {
             selector: format!("0x{id:08x}"),
 
             entry,
+            reads,
+            writes,
+            unresolved_jumps: coverage.unresolved_jumps,
+            truncated: coverage.truncated,
         });
     }
     entries
